@@ -1,0 +1,61 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8080:8080"
+    environment:
+      - DATABASE_URL=jdbc:postgresql://db:5432/enjoy
+      - DB_USERNAME=postgres
+      - DB_PASSWORD=postgres
+      - JWT_ACCESS_SECRET=prod-access-secret-key-must-be-at-least-256-bits-long!!
+      - JWT_REFRESH_SECRET=prod-refresh-secret-key-must-be-at-least-256-bits-long!!
+      - FRONTEND_URL=http://localhost:3000
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  db:
+    image: postgres:16-alpine
+    ports:
+      - "5432:5432"
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_DB=enjoy
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  api-dev:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    ports:
+      - "8080:8080"
+    environment:
+      - DATABASE_URL=jdbc:postgresql://db:5432/enjoy
+      - DB_USERNAME=postgres
+      - DB_PASSWORD=postgres
+      - JWT_ACCESS_SECRET=dev-access-secret-key-must-be-at-least-256-bits-long!!
+      - JWT_REFRESH_SECRET=dev-refresh-secret-key-must-be-at-least-256-bits-long!!
+      - FRONTEND_URL=http://localhost:3000
+    volumes:
+      - .:/app
+      - gradle_cache:/home/gradle/.gradle
+    depends_on:
+      db:
+        condition: service_healthy
+    profiles:
+      - dev
+
+volumes:
+  postgres_data:
+  gradle_cache:
